@@ -1,16 +1,17 @@
-import React, { useEffect } from "react";
+import React /*, { useEffect } */ from "react";
 import { Link } from "react-router-dom";
 import { Mail } from "lucide-react";
 import { FaFacebook, FaInstagram, FaTwitter, FaYoutube } from "react-icons/fa";
-import { SlSocialInstagram } from "react-icons/sl";
-import { FaGooglePlay, FaApple } from "react-icons/fa";
+// import { SlSocialInstagram } from "react-icons/sl";
+// import { FaGooglePlay, FaApple } from "react-icons/fa";
 import { useSelector } from "react-redux";
+import { useGetPolicyCategoriesQuery } from "../../redux/policyApi";
 
 const Footer = () => {
 
 
 
-  const { productCategories, loading } = useSelector((state) => state.product);
+  const { productCategories /*, loading */ } = useSelector((state) => state.product);
 
   // console.log(productCategories)
 
@@ -27,9 +28,20 @@ const Footer = () => {
   const collectionCategories = categories.filter((cat) => cat.slug !== "all");
 
 
+  const {
+    data: policyCategories = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useGetPolicyCategoriesQuery();
+
   return (
-    <footer className="footer bg-[#f7f5f2] border-t border-gray-300 mt-8 pt-8">
-      <div className=" mx-auto px-4 lg:px-8">
+    <footer className="footer bg-[#f7f5f2] border-t border-gray-300 mt-8">
+      <div className="relative isolate overflow-hidden bg-linear-to-b from-white to-[#fff1d2] mx-auto px-4 pt-8 pb-[42vw] lg:px-8 min-[1200px]:pb-[14vw]">
+        <picture className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 block mask-[linear-gradient(to_bottom,transparent,black_75%)]">
+          <source media="(max-width: 1199px)" srcSet="/footer-mobile.jpeg" width="1122" height="1402" />
+          <img src="/footer-landscape.jpeg" alt="" width="1600" height="378" loading="lazy" decoding="async" className="block h-auto w-full" />
+        </picture>
         {/* ABOUT */}
         <div className="lg:col-span-1">
           <Link to="/">
@@ -129,6 +141,8 @@ const Footer = () => {
                 Corporate Info
               </h2>
               <ul className="mt-4 space-y-2">
+                {/* Previous static footer links */}
+                {/*
                 <li>
                   <Link
                     to="/contact-information"
@@ -177,6 +191,23 @@ const Footer = () => {
                     Disclaimer
                   </Link>
                 </li>
+                */}
+                {policyCategories.map((category) => (
+                  <li key={category.id}>
+                    <Link
+                      to={`/policies/${encodeURIComponent(category.slug)}`}
+                      className="flex items-center gap-2 text-sm text-gray-700 transition-all duration-300 hover:text-amber-600 hover:translate-x-1"
+                    >
+                      {category.name}
+                    </Link>
+                  </li>
+                ))}
+                {isLoading && <li className="text-sm text-gray-700" role="status">Loading policies…</li>}
+                {isError && (
+                  <li className="text-sm text-gray-700">
+                    Unable to load policies. <button className="underline" onClick={refetch}>Try again</button>
+                  </li>
+                )}
               </ul>
             </div>
           </div>
@@ -203,8 +234,11 @@ const Footer = () => {
           {/* CONTACT  */}
           <div>
             <h2 className="text-gray-900 border-b-2 border-amber-500 inline-block pb-1 font-semibold text-lg">
-              Contact us
+              Contact Info
             </h2>
+            <Link to="/contact-information" className="block mt-4 text-sm text-gray-700 hover:text-amber-600">
+              Contact Us
+            </Link>
 
             <p className="text-sm text-gray-700 leading-relaxed mt-4">
               We are available 24x7 on chat support,{" "}
@@ -234,7 +268,7 @@ const Footer = () => {
 
             {/* social icons */}
 
-            <div className="flex gap-2 mt-5">
+            <div className="flex flex-wrap gap-2 mt-5">
               {[
                 {
                   Icon: FaFacebook,
@@ -263,7 +297,7 @@ const Footer = () => {
                   target="_blank"
                   className="border border-gray-600 rounded-full h-8 w-8 grid place-items-center text-gray-700 hover:bg-amber-600 hover:border-amber-600 hover:text-white transition"
                 >
-                  <Icon className={`size-5 ${textColor}`} />
+                  {React.createElement(Icon, { className: `size-5 ${textColor}` })}
                 </a>
               ))}
             </div>

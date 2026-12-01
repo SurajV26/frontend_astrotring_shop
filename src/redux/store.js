@@ -1,4 +1,5 @@
 import { configureStore } from "@reduxjs/toolkit";
+import { policyApi } from './policyApi';
 import cartReducer from "./slices/cartSlice";
 import userAuthReducer from "./slices/userAuthSlice";
 import bannerReducer from "./slices/bannerSlice";
@@ -18,6 +19,7 @@ import uiReducer from "./slices/uiSlice";
 
 export const store = configureStore({
   reducer: {
+    [policyApi.reducerPath]: policyApi.reducer,
     cart: cartReducer,
     userAuth: userAuthReducer,
     banner: bannerReducer,
@@ -34,6 +36,7 @@ export const store = configureStore({
     extraCheckoutCharge: extraCheckoutChargeReducer,
     affiliate: affiliateReducer,
   },
+  middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(policyApi.middleware),
   // for reduxdevtools
   devTools: {
     trace: true,        

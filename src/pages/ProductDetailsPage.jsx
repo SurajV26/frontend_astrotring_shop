@@ -303,6 +303,13 @@ const ProductDetailsPage = () => {
     ? product.benefits.split("\n").filter((p) => p.trim() !== "")
     : [];
 
+  const returnExchange = typeof product?.return_exchange === "string"
+    ? product.return_exchange.trim()
+    : "";
+  const disclaimer = typeof product?.disclaimer === "string"
+    ? product.disclaimer.trim()
+    : "";
+
   // --- FAQs – only if provided ---
   const faqs = product?.faq && Array.isArray(product.faq) ? product.faq : [];
 
@@ -814,11 +821,15 @@ const ProductDetailsPage = () => {
             {/* Accordion Sections – Product details */}
             {(benefitsParagraphs.length > 0 ||
               howToUseSteps.length > 0 ||
+              returnExchange ||
+              disclaimer ||
               product?.description) && (
               <ProductAccordionSections
                 description={product?.description}
                 benefitsParagraphs={benefitsParagraphs}
                 howToUseSteps={howToUseSteps}
+                returnExchange={returnExchange}
+                disclaimer={disclaimer}
               />
             )}
           </div>

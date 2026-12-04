@@ -1,5 +1,5 @@
 import { Routes, Route, useLocation } from "react-router-dom";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { userProfile } from "./redux/slices/userAuthSlice";
 import { api } from "./redux/baseApi";
@@ -107,8 +107,9 @@ function App() {
     }
   }, [token]);
 
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  useLayoutEffect(() => {
+    const isPolicyPage = path.startsWith("/policies/") || path === "/privacy-policy";
+    window.scrollTo({ top: 0, behavior: isPolicyPage ? "instant" : "smooth" });
   }, [path]);
   return (
     <>

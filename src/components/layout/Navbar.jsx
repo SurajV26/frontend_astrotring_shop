@@ -28,7 +28,9 @@ const Navbar = () => {
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
       const threshold = 10;
-      if (currentScrollY > lastScrollY.current + threshold) {
+      if (currentScrollY <= 0) {
+        setIsNavHidden(false);
+      } else if (currentScrollY > lastScrollY.current + threshold) {
         setIsNavHidden(true);
       } else if (currentScrollY < lastScrollY.current - threshold) {
         setIsNavHidden(false);

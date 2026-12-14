@@ -1,0 +1,71 @@
+.policy-content {
+  overflow-wrap: anywhere;
+}
+
+.policy-content :where(h1, h2, h3):not(:has(> :is(div, p, ul, ol, table))) {
+  margin-block: 3rem 1rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--color-gray-400);
+  color: var(--color-stone-900);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.policy-content > :first-child:is(h1, h2, h3),
+.policy-content > :first-child > :first-child:is(h1, h2, h3),
+.policy-content > :first-child > :first-child > :first-child:is(h1, h2, h3) {
+  margin-top: 0;
+}
+
+.policy-content :where(h1, h2, h3) > hr {
+  display: none;
+}
+
+.policy-content :where(h4, h5, h6) {
+  margin-block: 1.5rem 0.75rem;
+  color: var(--color-stone-800);
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+/* Some published policies use headings as wrappers around body text. */
+.policy-content :where(h1, h2, h3) > :where(div, p, ul, ol, table) {
+  font-family: "Poppins", sans-serif;
+}
+
+.policy-content :where(p, ul, ol, blockquote, table) {
+  margin-block: 0 1rem;
+}
+
+.policy-content :where(ul, ol) {
+  padding-inline-start: 1.25rem;
+}
+
+.policy-content ul { list-style: disc; }
+.policy-content ol { list-style: decimal; }
+.policy-content li + li { margin-top: 0.5rem; }
+.policy-content a { text-decoration: underline; }
+
+.policy-content table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.policy-content :where(th, td) {
+  border: 1px solid var(--color-stone-200);
+  padding: 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.policy-content th {
+  background: var(--color-stone-50);
+  color: var(--color-stone-900);
+}
+
+@media (min-width: 40rem) {
+  .policy-content p {
+    text-align: justify;
+  }
+}

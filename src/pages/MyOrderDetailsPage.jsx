@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import {
@@ -23,10 +23,8 @@ import {
   Printer,
   Download,
 } from "lucide-react";
-import html2canvas from "html2canvas-pro";
-import jsPDF from "jspdf";
+import { downloadOrderInvoice } from "@/utils/downloadOrderInvoice";
 
-import OrderInvoice from "./OrderInvoice";
 
 const MyOrderDetailsPage = () => {
   const { id } = useParams();
@@ -35,67 +33,23 @@ const MyOrderDetailsPage = () => {
   const { currentOrder, loading, error } = useSelector((state) => state.order);
   const { isLoggedIn } = useSelector((state) => state.userAuth);
   const [cancelling, setCancelling] = useState(false);
-  const invoiceRef = useRef(null);
   const [downloadInvoiceLoading, setDownloadInvoiceLoading] = useState(false);
   const [showCancelReason, setShowCancelReason] = useState(false);
   const [selectedCancelReasons, setSelectedCancelReasons] = useState([]);
   const [otherReason, setOtherReason] = useState("");
 
-const handleDownloadInvoice = async () => {
-  if (!order || !invoiceRef.current) {
-    toast.error("Invoice data not ready.");
-    return;
-  }
+  const handleDownloadInvoice = async () => {
+    if (downloadInvoiceLoading) return;
 
-  const element = invoiceRef.current;
-  setDownloadInvoiceLoading(true);
-
-  try {
-    const canvas = await html2canvas(element, {
-      scale: 2,
-      useCORS: true,
-      logging: false,
-    });
-    const imgData = canvas.toDataURL("image/png");
-
-    const pdf = new jsPDF({
-      unit: "mm",
-      format: "a4",
-      orientation: "portrait",
-    });
-
-    const pageWidth = 210;
-    const pageHeight = 297;
-
-    let imgWidth = pageWidth;
-    let imgHeight = (canvas.height * imgWidth) / canvas.width;
-
-    // 🔥 Agar height zyada hai toh scale down karo (taaki pura content page mein aa jaye)
-    if (imgHeight > pageHeight) {
-      const scale = pageHeight / imgHeight;
-      imgWidth = imgWidth * scale;
-      imgHeight = pageHeight;
+    setDownloadInvoiceLoading(true);
+    try {
+      await downloadOrderInvoice(order.order_id, order.invoice_number || order.order_number);
+    } catch (error) {
+      toast.error(error.message || "Could not download your invoice.");
+    } finally {
+      setDownloadInvoiceLoading(false);
     }
-
-    // 🔥 Center karo taaki dono taraf equal margin rahe (vertical line nahi dikhegi)
-    const xOffset = (pageWidth - imgWidth) / 2;
-
-    pdf.addImage(imgData, "PNG", xOffset, 0, imgWidth, imgHeight, undefined, "FAST");
-
-    const pdfDataUrl = pdf.output("dataurlstring");
-    const link = document.createElement("a");
-    link.href = pdfDataUrl;
-    link.download = `Invoice_${order.order_number}.pdf`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  } catch (err) {
-    console.error("PDF Error:", err);
-    toast.error(`Download failed: ${err.message || "Download failed"}`);
-  } finally {
-    setDownloadInvoiceLoading(false);
-  }
-};
+  };
 
   useEffect(() => {
     if (isLoggedIn && id) {
@@ -146,7 +100,10 @@ const handleDownloadInvoice = async () => {
   const isCod = order.payment.mode === "cod";
   const COD_SURCHARGE = order?.pricing?.cod_charge;
   const advancePaid = order?.pricing?.advance_paid_amount;
-  const remainingCod = order?.pricing?.remaining_cod_amount;
+  const remainingCod = Number(order.pricing?.remaining_cod_amount || 0);
+  const showCodBalance = isCod && remainingCod > 0
+    && !["cancelled", "delivered", "rto"].includes(order.status)
+    && Math.round(remainingCod * 100) !== Math.round(Number(total) * 100);
 
   const handleCancelOrder = async (reasons = null) => {
     const cancelReasons = reasons || selectedCancelReasons;
@@ -196,6 +153,7 @@ const handleDownloadInvoice = async () => {
             {!isCancelled && (
               <button
                 onClick={handleDownloadInvoice}
+                disabled={downloadInvoiceLoading}
                 className="flex items-center gap-2 px-4 py-2 bg-amber-500 text-white rounded-lg hover:bg-amber-600 transition font-medium cursor-pointer"
               >
                 <Download className="w-4 h-4" />{" "}
@@ -476,17 +434,14 @@ const handleDownloadInvoice = async () => {
                     </p>
                   )}
 
-                  {remainingCod > 0 && (
-                    <p className="text-lg font-bold text-gray-900 mt-1">
-                      Total: ₹{remainingCod.toLocaleString()}
+                  <p className="text-lg font-bold text-gray-900 mt-1">
+                    Order Total: ₹{total.toLocaleString()}
+                  </p>
+                  {showCodBalance && (
+                    <p className="text-sm text-gray-600 mt-1">
+                      Due on Delivery: ₹{remainingCod.toLocaleString()}
                     </p>
                   )}
-                  {/* {!isCod  && <p className="text-lg font-bold text-gray-900 mt-1">
-                    Total: ₹{total.toLocaleString()}
-                  </p>} */}
-                  <p className="text-lg font-bold text-gray-900 mt-1">
-                    Total: ₹{total.toLocaleString()}
-                  </p>
                 </div>
               </div>
             </div>
@@ -549,20 +504,6 @@ const handleDownloadInvoice = async () => {
             </div>
           </div>
         </div>
-      </div>
-      {/* Hidden invoice template */}
-      <div
-        ref={invoiceRef}
-        style={{
-          position: "absolute",
-          top: "-9999px",
-          left: "-9999px",
-          width: "794px",
-          background: "white",
-          zIndex: -1,
-        }}
-      >
-        <OrderInvoice order={currentOrder} />
       </div>
     </>
   );

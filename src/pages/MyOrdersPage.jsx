@@ -133,6 +133,9 @@ const MyOrdersPage = () => {
             const isCod = isCodOrder(order);
             const codCharge = getCodCharge(order);
             const remainingCod = getRemainingCod(order);
+            const showCodBalance = isCod && remainingCod > 0
+              && !["cancelled", "delivered", "rto"].includes(order.status)
+              && Math.round(remainingCod * 100) !== Math.round(Number(total) * 100);
             const advancepaid = getAdvancepaid(order);
 
 
@@ -250,15 +253,14 @@ const MyOrdersPage = () => {
                           Advance Paid: -₹{advancepaid.toLocaleString()}
                         </p>
                       )}
-                      {remainingCod > 0 && <p className="text-lg font-bold text-gray-900 mt-1">
-                        Total: ₹{remainingCod.toLocaleString()}
-                      </p>}
-                      {/* {!isCod && <p className="text-lg font-bold text-gray-900 mt-1">
-                        Total: ₹{total.toLocaleString()}
-                      </p>} */}
                       <p className="text-lg font-bold text-gray-900 mt-1">
-                        Total: ₹{total.toLocaleString()}
+                        Order Total: ₹{total.toLocaleString()}
                       </p>
+                      {showCodBalance && (
+                        <p className="text-sm text-gray-600 mt-1">
+                          Due on Delivery: ₹{remainingCod.toLocaleString()}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>

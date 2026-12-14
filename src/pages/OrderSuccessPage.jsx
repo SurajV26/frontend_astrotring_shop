@@ -1,26 +1,19 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useLocation, Link } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { CheckCircle, Download, ShoppingBag, Truck } from "lucide-react";
 import {
   fetchOrderDetails,
   clearCurrentOrder,
-  uploadInvoice,
 } from "../redux/slices/orderSlice";
 import Loader from "@/components/common/Loader";
-import OrderInvoice from "./OrderInvoice";
-import html2canvas from "html2canvas-pro";
-import jsPDF from "jspdf";
+import { downloadOrderInvoice } from "@/utils/downloadOrderInvoice";
 import { toast } from "react-toastify";
 
 const OrderSuccessPage = () => {
   const location = useLocation();
   const dispatch = useDispatch();
-  const invoiceRef = useRef(null);
   const [downloadInvoiceLoading, setDownloadInvoiceLoading] = useState(false);
-  const [uploadToBackendInvoiceLoading, setUploadToBackendInvoiceLoading] =
-    useState(false);
-  const [invoiceUploadAttempted, setInvoiceUploadAttempted] = useState(false);
 
   // Redux state se data lo
   const {
@@ -49,10 +42,10 @@ const OrderSuccessPage = () => {
 
   // ---------- add dataLayer for gtm tracking ----------
   useEffect(() => {
+    const items = order?.items || order?.order_items || [];
     if (order && items.length > 0) {
-      const transactionId = String(order?.payment?.transaction_id);
+      const transactionId = String(order.payment?.transaction_id);
       const totalValue = parseFloat(order.pricing?.total_amount) || 0;
-      const items = order.items || order.order_items || [];
       const discount = order.pricing?.discount || 0;
 
       // console.log(discount)
@@ -67,8 +60,8 @@ const OrderSuccessPage = () => {
           order_id: String(order?.order_number || orderId || ""),
           coupan_discount: discount,
           items: items.map((item) => ({
-            item_id: String(item.product_id || item.product.id),
-            name: String(item.name || item.product.name),
+            item_id: String(item.product_id || item.product?.id),
+            name: String(item.name || item.product?.name),
             price: parseFloat(item.price) || 0,
             quantity: parseInt(item.quantity),
           })),
@@ -79,92 +72,14 @@ const OrderSuccessPage = () => {
     }
   }, [order]);
 
-const generateInvoiceBase64 = async (element) => {
-  const canvas = await html2canvas(element, {
-    scale: 2,
-    useCORS: true,
-    logging: false,
-  });
-  const imgData = canvas.toDataURL("image/png");
-
-  const pdf = new jsPDF({
-    unit: "mm",
-    format: "a4",
-    orientation: "portrait",
-  });
-
-  const pageWidth = 210;
-  const pageHeight = 297;
-
-  let imgWidth = pageWidth;
-  let imgHeight = (canvas.height * imgWidth) / canvas.width;
-
-  if (imgHeight > pageHeight) {
-    const scale = pageHeight / imgHeight;
-    imgWidth = imgWidth * scale;
-    imgHeight = pageHeight;
-  }
-
-  const xOffset = (pageWidth - imgWidth) / 2;
-
-  pdf.addImage(imgData, "PNG", xOffset, 0, imgWidth, imgHeight, undefined, "FAST");
-  const pdfDataUrl = pdf.output("dataurlstring");
-  return pdfDataUrl;
-};
-
-  useEffect(() => {
-    const autoUpload = async () => {
-      //  conditions check
-      if (!order || invoiceUploadAttempted) return;
-
-      // Hidden div ke DOM mein aane ka wait kar
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      if (!invoiceRef.current) return;
-
-      //  Agar sirf online orders ke liye chahiye to
-      // if (order.payment?.mode !== 'online' && order.status !== 'paid') return;
-      setUploadToBackendInvoiceLoading(true);
-      try {
-        const pdfBase64 = await generateInvoiceBase64(invoiceRef.current);
-        await dispatch(
-          uploadInvoice({
-            order_id: order.order_id, // order_id
-            pdf: pdfBase64,
-          }),
-        ).unwrap();
-        // console.log(" Invoice auto-uploaded");
-        setInvoiceUploadAttempted(true);
-        setUploadToBackendInvoiceLoading(false);
-      } catch (err) {
-        console.error(" Auto-upload failed:", err);
-        toast.info("You can download invoice manually.");
-      } finally {
-        // Always reset loader, even on error or early return inside try
-        setUploadToBackendInvoiceLoading(false);
-      }
-    };
-    autoUpload();
-  }, [order, invoiceUploadAttempted, dispatch]);
-
   const handleDownloadInvoice = async () => {
-    if (!order || !invoiceRef.current) {
-      toast.error("Invoice data not ready.");
-      return;
-    }
+    if (downloadInvoiceLoading) return;
+
     setDownloadInvoiceLoading(true);
     try {
-      const pdfBase64 = await generateInvoiceBase64(invoiceRef.current);
-      const pdfDataUrl = `${pdfBase64}`;
-      const link = document.createElement("a");
-      link.href = pdfDataUrl;
-      link.download = `Invoice_${order.order_number}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      toast.success("Invoice downloaded!");
-    } catch (err) {
-      console.error("PDF Error:", err);
-      toast.error(`Download failed: ${err.message}`);
+      await downloadOrderInvoice(order.order_id, order.invoice_number || order.order_number);
+    } catch (error) {
+      toast.error(error.message || "Could not download your invoice.");
     } finally {
       setDownloadInvoiceLoading(false);
     }
@@ -264,23 +179,23 @@ const generateInvoiceBase64 = async (element) => {
     order.pricing?.delivery_charge || order.delivery_charge || 0;
   const discount = order.pricing?.discount || order.discount || 0;
   const walletUsed = order.pricing?.wallet_used || order.wallet_used || 0;
-  const totalPaid =
-    order.pricing?.paid_online ||
-    order.pricing?.total_amount ||
-    order.total_amount ||
-    order.total ||
-    0;
+  const orderTotal = Number(
+    order.pricing?.total_amount ?? order.total_amount ?? order.total ?? 0
+  );
 
   const items = order.items || order.order_items || [];
   const address = order.address?.snapshot || order.address || {};
   const payment = order.payment || {};
   const COD_SURCHARGE = order?.pricing?.cod_charge;
   const advancePaid = order?.pricing?.advance_paid_amount;
-  const remainingCod = order?.pricing?.remaining_cod_amount;
+  const remainingCod = Number(order.pricing?.remaining_cod_amount || 0);
+  const showCodBalance = payment.mode === "cod" && remainingCod > 0
+    && !["cancelled", "delivered", "rto"].includes(order.status)
+    && Math.round(remainingCod * 100) !== Math.round(orderTotal * 100);
   return (
     <div className="min-h-screen bg-gray-50 py-8 px-4">
       {/* ✅ Loader overlay – सिर्फ tab dikhe jab loading/upload चल रहा हो */}
-      {(loading || uploadToBackendInvoiceLoading) && (
+      {loading && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-white/20 backdrop-blur-xs">
           <Loader data="Please do not refresh, Loading order details..." />
         </div>
@@ -485,44 +400,16 @@ const generateInvoiceBase64 = async (element) => {
                       </td>
                     </tr>
                   )}
-                  {remainingCod > 0 && (
-                    <tr className="border-t-2 border-gray-300">
-                      <td
-                        colSpan="3"
-                        className="pt-2 text-right font-bold text-gray-800"
-                      >
-                        Total:
-                      </td>
-                      <td className="pt-2 text-right font-bold text-gray-800 text-lg">
-                        ₹{parseFloat(remainingCod).toLocaleString()}
-                      </td>
+                  <tr className="border-t-2 border-gray-300 font-bold text-gray-800">
+                    <td colSpan="3" className="pt-2 text-right">Order Total:</td>
+                    <td className="pt-2 text-right">₹{orderTotal.toLocaleString()}</td>
+                  </tr>
+                  {showCodBalance && (
+                    <tr className="text-gray-600">
+                      <td colSpan="3" className="pt-1 text-right">Due on Delivery:</td>
+                      <td className="pt-1 text-right">₹{remainingCod.toLocaleString()}</td>
                     </tr>
                   )}
-                  {/* {order.payment.mode !== "cod" && (
-                    <tr className="border-t-2 border-gray-300">
-                      <td
-                        colSpan="3"
-                        className="pt-2 text-right font-bold text-gray-800"
-                      >
-                        Total:
-                      </td>
-                      <td className="pt-2 text-right font-bold text-gray-800 text-lg">
-                        ₹{parseFloat(totalPaid).toLocaleString()}
-                      </td>
-                    </tr>
-                  )} */}
-
-                  <tr className="border-t-2 border-gray-300">
-                    <td
-                      colSpan="3"
-                      className="pt-2 text-right font-bold text-gray-800"
-                    >
-                      Total:
-                    </td>
-                    <td className="pt-2 text-right font-bold text-gray-800 text-sm">
-                      ₹{parseFloat(totalPaid).toLocaleString()}
-                    </td>
-                  </tr>
                 </tfoot>
               </table>
             </div>
@@ -572,6 +459,7 @@ const generateInvoiceBase64 = async (element) => {
         <div className="flex flex-col sm:flex-row justify-between gap-3 mt-6">
           <button
             onClick={handleDownloadInvoice}
+            disabled={downloadInvoiceLoading}
             className="flex items-center justify-center gap-2 px-5 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition text-sm font-medium cursor-pointer"
           >
             <Download className="w-4 h-4" />{" "}
@@ -602,21 +490,6 @@ const generateInvoiceBase64 = async (element) => {
         </div>
       </div>
 
-      {/* Hidden invoice template - same as MyOrderDetailsPage */}
-      <div
-        ref={invoiceRef}
-        style={{
-          position: "absolute",
-          top: "-9999px",
-          left: "-9999px",
-          //  visibility: 'hidden',
-          width: "794px",
-          background: "white",
-          zIndex: -1,
-        }}
-      >
-        <OrderInvoice order={order} />
-      </div>
     </div>
   );
 };
